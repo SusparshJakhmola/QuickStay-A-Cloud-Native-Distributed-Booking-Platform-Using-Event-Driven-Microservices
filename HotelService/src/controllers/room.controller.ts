@@ -1,5 +1,5 @@
-import { NextFunction, Request, Response } from "express";
-import { getAvailableRoomsService, updateBookingIdToRoomsService } from "../services/room.service";
+﻿import { NextFunction, Request, Response } from "express";
+import { getAvailableRoomsService, releaseRoomsByBookingIdService, updateBookingIdToRoomsService } from "../services/room.service";
 import { StatusCodes } from "http-status-codes";
 
 export async function getAvailableRoomsHandler(req: Request, res: Response, next: NextFunction) {
@@ -24,5 +24,14 @@ export async function updateBookingIdToRoomsHandler(req: Request, res: Response,
         success: true,
         message: "Booking ID updated to rooms successfully",
         data: result,
+    });
+}
+export async function releaseRoomsHandler(req: Request, res: Response, next: NextFunction) {
+    const released = await releaseRoomsByBookingIdService(Number(req.body.bookingId));
+
+    res.status(StatusCodes.OK).json({
+        success: true,
+        message: "Rooms released successfully",
+        data: { released },
     });
 }

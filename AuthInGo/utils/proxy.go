@@ -1,4 +1,4 @@
-package utils
+﻿package utils
 
 import (
 	"fmt"
@@ -31,10 +31,18 @@ func ProxyToService(targetBaseUrl string, pathPrefix string) http.HandlerFunc {
 
 		r.Host = target.Host
 
+		// Never trust identity headers sent by the client; only the JWT-derived values count
+		r.Header.Del("X-User-Id")
+		r.Header.Del("X-User-Email")
+
 		if userId, ok := r.Context().Value("userID").(string); ok {
-			r.Header.Set("x-User-ID", userId)
+			r.Header.Set("X-User-Id", userId)
+		}
+		if email, ok := r.Context().Value("email").(string); ok {
+			r.Header.Set("X-User-Email", email)
 		}
 	}
 
 	return proxy.ServeHTTP
 }
+

@@ -1,4 +1,4 @@
-package controllers
+﻿package controllers
 
 import (
 	"ReviewService/dto"
@@ -24,7 +24,13 @@ func NewReviewController(_reviewService services.ReviewService) *ReviewControlle
 func (rc *ReviewController) CreateReview(w http.ResponseWriter, r *http.Request) {
 	payload := r.Context().Value("payload").(dto.ReviewDTO)
 
-	fmt.Println("Payload received: ", payload)
+	// Identity comes from the gateway (verified JWT), never from the request body
+	authUserId, err := strconv.ParseInt(r.Header.Get("X-User-Id"), 10, 64)
+	if err != nil || authUserId <= 0 {
+		utils.WriteJsonErrorResponse(w, http.StatusUnauthorized, "Authentication required", fmt.Errorf("missing user identity"))
+		return
+	}
+	payload.UserId = authUserId
 
 	review, err := rc.ReviewService.CreateReview(&payload)
 	if err != nil {
@@ -72,3 +78,4 @@ func (rc *ReviewController) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	utils.WriteJsonSuccessResponse(w, http.StatusOK, "Review fetched successfully", review)
 }
+

@@ -1,4 +1,4 @@
-import { CreationAttributes, Op } from "sequelize";
+﻿import { CreationAttributes, Op } from "sequelize";
 import Room from "../db/models/room";
 import BaseRepository from "./base.repository";
 
@@ -29,7 +29,7 @@ class RoomRepository extends BaseRepository<Room> {
         roomCategoryId,
         deletedAt: null,
       },
-      attributes: [["dateOfAvailability", "DESC"]],
+      order: [["dateOfAvailability", "DESC"]],
     });
 
     return result ? result.dateOfAvailability : null;
@@ -71,22 +71,38 @@ class RoomRepository extends BaseRepository<Room> {
       where: {
         roomCategoryId,
         bookingId: null,
+        deletedAt: null,
+        // one room per night: check-in night included, check-out day excluded
         dateOfAvailability: {
-          [Op.between]: [checkInDate, checkOutDate],
+          [Op.gte]: checkInDate,
+          [Op.lt]: checkOutDate,
         },
       },
+      order: [["dateOfAvailability", "ASC"]],
     });
   }
 
+  // Atomically reserve rooms: only rows not already booked are updated.
+  // Returns the number of rows actually reserved.
   async updateBookingIdToRooms(bookingId: number, roomIds: number[]) {
-    return await this.model.update(
+    const [affected] = await this.model.update(
       { bookingId },
       {
         where: {
           id: { [Op.in]: roomIds },
+          bookingId: null,
         },
       }
     );
+    return affected;
+  }
+
+  async releaseRoomsByBookingId(bookingId: number) {
+    const [affected] = await this.model.update(
+      { bookingId: null },
+      { where: { bookingId } }
+    );
+    return affected;
   }
 }
 

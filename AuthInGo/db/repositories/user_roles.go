@@ -1,4 +1,4 @@
-package db
+﻿package db
 
 import (
 	"AuthInGo/models"
@@ -137,14 +137,19 @@ func (u *UserRoleRepositoryImpl) HasAllRoles(userId int64, roleNames []string) (
 		return true, nil // If no roles are specified, return true;
 	}
 
-	query := `
-	        SELECT COUNT(*) = ?
-			FROM user_roles ur
-			INNER JOIN roles r ON ur.role_id = r.id
-			WHERE ur.user_id = ? AND r.name IN (?)
-			GROUP BY ur.user_id`
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(roleNames)), ",")
+	query := fmt.Sprintf(`SELECT COUNT(DISTINCT r.name) = ?
+		FROM user_roles ur
+		INNER JOIN roles r ON ur.role_id = r.id
+		WHERE ur.user_id = ? AND r.name IN (%s)`, placeholders)
 
-	row := u.db.QueryRow(query, len(roleNames), userId, roleNames)
+	args := make([]interface{}, 0, 2+len(roleNames))
+	args = append(args, len(roleNames), userId)
+	for _, roleName := range roleNames {
+		args = append(args, roleName)
+	}
+
+	row := u.db.QueryRow(query, args...)
 
 	var hasAllRoles bool
 	if err := row.Scan(&hasAllRoles); err != nil {
@@ -194,3 +199,4 @@ func (u *UserRoleRepositoryImpl) HasAnyRole(userId int64, roleNames []string) (b
 
 	return hasAnyRole, nil
 }
+

@@ -10,3 +10,6 @@ export const updateBookingIdToRoomsSchema = z.object({
     bookingId: z.string({message: "Booking ID is required"}),
     roomIds: z.array(z.number(), {message: "Room IDs must be an array of numbers"})
 });
+export const releaseRoomsSchema = z.object({
+    bookingId: z.string({message: "Booking ID is required"})
+});

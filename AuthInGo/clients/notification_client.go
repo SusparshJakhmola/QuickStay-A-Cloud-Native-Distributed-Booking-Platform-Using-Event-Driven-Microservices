@@ -1,10 +1,12 @@
-package clients
+﻿package clients
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"time"
 )
 
 // NotificationClient handles communication with the notification service
@@ -53,11 +55,18 @@ func (n *NotificationClientImpl) SendOTPEmail(email, otpCode, purpose string) er
 	}
 
 	// Make HTTP request to notification service
-	resp, err := http.Post(
+	req, err := http.NewRequest(
+		http.MethodPost,
 		fmt.Sprintf("%s/api/v1/notifications/send", n.baseURL),
-		"application/json",
 		bytes.NewBuffer(jsonPayload),
 	)
+	if err != nil {
+		return fmt.Errorf("failed to build notification request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-internal-api-key", os.Getenv("INTERNAL_API_KEY"))
+
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to send HTTP request to notification service: %v", err)
 	}
@@ -93,3 +102,4 @@ func getTemplateId(purpose string) string {
 		return "generic_otp"
 	}
 }
+

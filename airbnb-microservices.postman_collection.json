@@ -1,0 +1,467 @@
+{
+  "info": {
+    "name": "Airbnb Microservices - Full End-to-End Flow",
+    "description": "Complete Postman collection for testing the Airbnb microservices flow from User Creation & OTP Verification through Hotels/Rooms, Bookings (+ Notifications), and Reviews.\n\nAll gateway routes go through AuthInGo (http://localhost:3004), which automatically prepends /api/v1 when proxying to HotelService, BookingService, and ReviewService.\n\nHow to use:\n1. Start all 5 services (AuthInGo :3004, HotelService :3001, BookingService :3000, NotificationService :3002, ReviewService :3003).\n2. Import this JSON into Postman.\n3. Run requests in folder order (2 -> 3 -> 4 -> 5). Login, Create Booking, and Create Review include test scripts that automatically save token, userId, bookingId, idempotencyKey, and reviewId into collection variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3004", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" },
+    { "key": "userEmail", "value": "postman_user@example.com", "type": "string" },
+    { "key": "username", "value": "postman_user", "type": "string" },
+    { "key": "userPassword", "value": "Password@123", "type": "string" },
+    { "key": "otpCode", "value": "123456", "type": "string" },
+    { "key": "hotelId", "value": "1", "type": "string" },
+    { "key": "roomCategoryId", "value": "1", "type": "string" },
+    { "key": "checkInDate", "value": "2026-12-15", "type": "string" },
+    { "key": "checkOutDate", "value": "2026-12-17", "type": "string" },
+    { "key": "bookingId", "value": "", "type": "string" },
+    { "key": "idempotencyKey", "value": "", "type": "string" },
+    { "key": "reviewId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Checks",
+      "description": "Verify each service is up and reachable.",
+      "item": [
+        {
+          "name": "AuthInGo Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ping",
+              "host": ["{{baseUrl}}"],
+              "path": ["ping"]
+            }
+          }
+        },
+        {
+          "name": "HotelService (Rooms) Health via Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/rooms/health-check",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "rooms", "health-check"]
+            }
+          }
+        },
+        {
+          "name": "BookingService Health via Gateway",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookingservice/bookings/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookingservice", "bookings", "health"]
+            }
+          }
+        },
+        {
+          "name": "ReviewService Health (Direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:3003/ping",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "3003",
+              "path": ["ping"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & OTP Flow",
+      "description": "User registration, login (auto-saves JWT token), profile lookup, and OTP email verification.",
+      "item": [
+        {
+          "name": "Signup (Create User)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) {",
+                  "    pm.collectionVariables.set('userId', String(res.data.Id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/signup",
+              "host": ["{{baseUrl}}"],
+              "path": ["signup"]
+            }
+          }
+        },
+        {
+          "name": "Login (Get JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.data) {",
+                  "    pm.collectionVariables.set('token', res.data);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          }
+        },
+        {
+          "name": "Get User Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) {",
+                  "    pm.collectionVariables.set('userId', String(res.data.Id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["profile"]
+            }
+          }
+        },
+        {
+          "name": "Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"purpose\": \"email_verification\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/otp/send",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "otp", "send"]
+            }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"code\": \"{{otpCode}}\",\n  \"purpose\": \"email_verification\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/otp/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "otp", "verify"]
+            }
+          }
+        },
+        {
+          "name": "Resend OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"purpose\": \"email_verification\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/otp/resend",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "otp", "resend"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Hotels & Rooms",
+      "description": "Browse hotels and available rooms (public). Write operations (Create/Update/Delete) require an admin role.",
+      "item": [
+        {
+          "name": "Get All Hotels",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/hotels",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "hotels"]
+            }
+          }
+        },
+        {
+          "name": "Get Hotel by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/hotels/{{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "hotels", "{{hotelId}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Available Rooms",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/rooms/available?roomCategoryId={{roomCategoryId}}&checkInDate={{checkInDate}}&checkOutDate={{checkOutDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "rooms", "available"],
+              "query": [
+                { "key": "roomCategoryId", "value": "{{roomCategoryId}}" },
+                { "key": "checkInDate", "value": "{{checkInDate}}" },
+                { "key": "checkOutDate", "value": "{{checkOutDate}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Hotel (Admin Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ocean Breeze Resort\",\n  \"address\": \"42 Beach Road\",\n  \"location\": \"Goa\",\n  \"rating\": 4.7,\n  \"ratingCount\": 15\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/hotels",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "hotels"]
+            }
+          }
+        },
+        {
+          "name": "Update Hotel (Admin Only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ocean Breeze Resort Updated\",\n  \"address\": \"42 Beach Road\",\n  \"location\": \"Goa\",\n  \"rating\": 4.8,\n  \"ratingCount\": 20\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/hotels/{{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "hotels", "{{hotelId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Hotel (Admin Only)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/hotels/{{hotelId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "hotels", "{{hotelId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Booking Flow",
+      "description": "Create a booking (auto-saves bookingId & idempotencyKey), confirm it (reserves rooms in HotelService + queues confirmation email in NotificationService), and fetch booking details.",
+      "item": [
+        {
+          "name": "Create Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.bookingId) {",
+                  "    pm.collectionVariables.set('bookingId', String(res.bookingId));",
+                  "}",
+                  "if (res && res.idempotencyKey) {",
+                  "    pm.collectionVariables.set('idempotencyKey', res.idempotencyKey);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hotelId\": {{hotelId}},\n  \"roomCategoryId\": {{roomCategoryId}},\n  \"totalGuests\": 2,\n  \"checkInDate\": \"{{checkInDate}}\",\n  \"checkOutDate\": \"{{checkOutDate}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bookingservice/bookings",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookingservice", "bookings"]
+            }
+          }
+        },
+        {
+          "name": "Confirm Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookingservice/bookings/confirm/{{idempotencyKey}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookingservice", "bookings", "confirm", "{{idempotencyKey}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Booking by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bookingservice/bookings/{{bookingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["bookingservice", "bookings", "{{bookingId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Review Flow",
+      "description": "Create a review for a confirmed booking (requires JWT) and fetch reviews (public).",
+      "item": [
+        {
+          "name": "Create Review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) {",
+                  "    pm.collectionVariables.set('reviewId', String(res.data.Id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{userId}},\n  \"hotel_id\": {{hotelId}},\n  \"booking_id\": {{bookingId}},\n  \"rating\": 5,\n  \"comment\": \"Great stay, clean rooms!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/reviewservice/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviewservice", "reviews"]
+            }
+          }
+        },
+        {
+          "name": "Get All Reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviewservice/reviews",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviewservice", "reviews"]
+            }
+          }
+        },
+        {
+          "name": "Get Review by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reviewservice/reviews/{{reviewId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["reviewservice", "reviews", "{{reviewId}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-package middlewares
+﻿package middlewares
 
 import (
 	dbConfig "AuthInGo/config/db"
@@ -16,7 +16,6 @@ import (
 func JWTAuthMiddleware(nex http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")
-		fmt.Println("Authorization header:", authHeader)
 		if authHeader == "" {
 			http.Error(w, "Authorization header is required", http.StatusUnauthorized)
 			return
@@ -36,6 +35,9 @@ func JWTAuthMiddleware(nex http.Handler) http.Handler {
 		claims := jwt.MapClaims{}
 
 		_, err := jwt.ParseWithClaims(token, claims, func(token *jwt.Token) (interface{}, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, fmt.Errorf("unexpected signing method")
+			}
 			return []byte(env.GetString("JWT_SECRET", "TOKEN")), nil
 		})
 
@@ -53,7 +55,6 @@ func JWTAuthMiddleware(nex http.Handler) http.Handler {
 			return
 		}
 
-		fmt.Println("Authenticated user ID:", int64(userId), "Email:", email)
 
 		ctx := context.WithValue(r.Context(), "userID", strconv.FormatFloat(userId, 'f', 0, 64))
 		ctx = context.WithValue(ctx, "email", email)
@@ -133,4 +134,33 @@ func RequiredAnyRole(roles ...string) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+
+func isSafeMethod(m string) bool {
+	return m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions
+}
+
+// JWTForWrites lets read-only requests through and requires a valid JWT for anything else.
+func JWTForWrites(next http.Handler) http.Handler {
+	protected := JWTAuthMiddleware(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isSafeMethod(r.Method) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		protected.ServeHTTP(w, r)
+	})
+}
+
+// AdminForWrites lets read-only requests through and requires an admin JWT for anything else.
+func AdminForWrites(next http.Handler) http.Handler {
+	protected := JWTAuthMiddleware(RequireAllRoles("admin")(next))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isSafeMethod(r.Method) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		protected.ServeHTTP(w, r)
+	})
 }

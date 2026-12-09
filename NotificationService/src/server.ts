@@ -8,13 +8,26 @@ import { attachCorrelationIdMiddleware } from './middlewares/correlation.middlew
 import logger from './config/logger.config';
 import { setupMailerWorker } from './processors/email.processor';
 import { addEmailToQueue } from './producers/email.producer';
+import { createBullBoard } from '@bull-board/api';
+import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
+import { ExpressAdapter } from '@bull-board/express';
+import { mailerQueue } from './queues/mailer.queue';
 
 const app: Express = express();
 
 // Middleware to parse JSON request bodies
 app.use(express.json());
 
+const serverAdapter = new ExpressAdapter();
+serverAdapter.setBasePath('/admin/queues');
+
+createBullBoard({
+    queues: [new BullMQAdapter(mailerQueue)],
+    serverAdapter,
+});
+
 // Regestering all the routers and their corresponding routes with out app server object.
+app.use('/admin/queues', serverAdapter.getRouter());
 app.use(attachCorrelationIdMiddleware);
 app.use('/api/v1', v1Router);
 app.use('/api/v2', v2Router);

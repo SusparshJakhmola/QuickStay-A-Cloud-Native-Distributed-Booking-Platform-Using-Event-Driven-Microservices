@@ -1,4 +1,4 @@
-// This file contains all the basic configuration for the app server to work
+﻿// This file contains all the basic configuration for the app server to work
 import dotenv from 'dotenv';
 
 type ServerConfig = {
@@ -8,6 +8,7 @@ type ServerConfig = {
     REDIS_HOST?: string;
     MAIL_USER?: string;
     MAIL_PASSWORD?: string;
+    INTERNAL_API_KEY?: string;
 }
 
 function loadEnv() {
@@ -24,4 +25,5 @@ export const serverConfig: ServerConfig = {
     REDIS_HOST: process.env.REDIS_HOST ? String(process.env.REDIS_HOST) : 'localhost',
     MAIL_USER: process.env.MAIL_USER,
     MAIL_PASSWORD: process.env.MAIL_PASSWORD,
+    INTERNAL_API_KEY: process.env.INTERNAL_API_KEY,
 };

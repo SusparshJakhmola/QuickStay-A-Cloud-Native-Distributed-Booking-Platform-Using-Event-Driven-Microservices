@@ -1,9 +1,10 @@
-import express from "express";
-import { getAvailableRoomsHandler, updateBookingIdToRoomsHandler } from "../../controllers/room.controller";
+﻿import express from "express";
+import { getAvailableRoomsHandler, releaseRoomsHandler, updateBookingIdToRoomsHandler } from "../../controllers/room.controller";
 import { validateQueryParams, validateRequestBody } from "../../validators";
 import {
   getAvailableRoomsSchema,
   updateBookingIdToRoomsSchema,
+  releaseRoomsSchema,
 } from "../../validators/room.validator";
 
 const roomRouter = express.Router();
@@ -19,8 +20,15 @@ roomRouter.post(
   updateBookingIdToRoomsHandler
 );
 
-roomRouter.get('/helth-check', (req, res) => {
+roomRouter.post(
+  "/release",
+  validateRequestBody(releaseRoomsSchema),
+  releaseRoomsHandler
+);
+
+roomRouter.get('/health-check', (req, res) => {
   res.status(200).json({ message: "Room service is running" });
 });
 
 export default roomRouter;
+

@@ -1,4 +1,4 @@
-import {
+﻿import {
   GetAvailableRoomsDTO,
   UpdateBookingIdToRoomsDTO,
 } from "../dto/room.dto";
@@ -21,9 +21,14 @@ export async function updateBookingIdToRoomsService(
   updateBookingIdToRoomsDTO: UpdateBookingIdToRoomsDTO
 ) {
   const result = await roomRepository.updateBookingIdToRooms(
-    updateBookingIdToRoomsDTO.bookingId,
+    Number(updateBookingIdToRoomsDTO.bookingId),
     updateBookingIdToRoomsDTO.roomIds
   );
 
   return result;
 }
+
+export async function releaseRoomsByBookingIdService(bookingId: number) {
+  return await roomRepository.releaseRoomsByBookingId(bookingId);
+}
+

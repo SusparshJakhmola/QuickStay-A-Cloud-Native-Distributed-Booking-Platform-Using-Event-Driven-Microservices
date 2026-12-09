@@ -1,4 +1,4 @@
-package router
+﻿package router
 
 import (
 	env "AuthInGo/config/env"
@@ -25,8 +25,14 @@ func SetupRouter(UserRouter Router, RoleRouter Router, OTPRouter *OTPRouter) *ch
 
 	chiRouter.Get("/ping", controllers.PingHandler)
 
-	chiRouter.HandleFunc("/hotelservice/*", utils.ProxyToService(env.GetString("HOTEL_SERVICE_URL", ""), "/hotelservice"))
-	chiRouter.HandleFunc("/bookingservice/*", utils.ProxyToService(env.GetString("BOOKING_SERVICE_URL", ""), "/bookingservice"))
+	// Hotels/rooms: anyone can browse, only admins can modify (hotels, scheduler, room inventory)
+	chiRouter.With(middlewares.AdminForWrites).HandleFunc("/hotelservice/*", utils.ProxyToService(env.GetString("HOTEL_SERVICE_URL", ""), "/hotelservice"))
+
+	// Bookings: always authenticated; the proxy forwards the JWT identity as X-User-Id
+	chiRouter.With(middlewares.JWTAuthMiddleware).HandleFunc("/bookingservice/*", utils.ProxyToService(env.GetString("BOOKING_SERVICE_URL", ""), "/bookingservice"))
+
+	// Reviews: anyone can read, writing requires login
+	chiRouter.With(middlewares.JWTForWrites).HandleFunc("/reviewservice/*", utils.ProxyToService(env.GetString("REVIEW_SERVICE_URL", "http://localhost:3003"), "/reviewservice"))
 
 	UserRouter.Register(chiRouter)
 	RoleRouter.Register(chiRouter)
@@ -34,3 +40,5 @@ func SetupRouter(UserRouter Router, RoleRouter Router, OTPRouter *OTPRouter) *ch
 
 	return chiRouter
 }
+
+

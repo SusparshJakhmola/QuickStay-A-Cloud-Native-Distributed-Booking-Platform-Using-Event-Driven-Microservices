@@ -15,7 +15,7 @@ func SetupDB() (*sql.DB, error) {
 	cfg.Passwd = env.GetString("DB_PASSWORD", "root")
 	cfg.Net = env.GetString("DB_NET", "tcp")
 	cfg.Addr = env.GetString("DB_ADDR", "127.0.0.1:3306")
-	cfg.DBName = env.GetString("DBName", "airbnb_dev")
+	cfg.DBName = env.GetString("DBName", "quickstay_dev")
 
 	fmt.Println("Connecting to database:", cfg.DBName)
 

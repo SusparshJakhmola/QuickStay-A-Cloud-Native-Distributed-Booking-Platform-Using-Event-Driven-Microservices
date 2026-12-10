@@ -1,6 +1,7 @@
 package services
 
 import (
+	"AuthInGo/clients"
 	env "AuthInGo/config/env"
 	db "AuthInGo/db/repositories"
 	"AuthInGo/dto"
@@ -18,14 +19,16 @@ type UserService interface {
 }
 
 type UserServiceImpl struct {
-	userRepository db.UserRepository
-	roleService    RoleService
+	userRepository     db.UserRepository
+	roleService        RoleService
+	notificationClient clients.NotificationClient
 }
 
-func NewUserService(_userRepository db.UserRepository, _roleService RoleService) UserService {
+func NewUserService(_userRepository db.UserRepository, _roleService RoleService, _notificationClient clients.NotificationClient) UserService {
 	return &UserServiceImpl{
-		userRepository: _userRepository,
-		roleService:    _roleService,
+		userRepository:     _userRepository,
+		roleService:        _roleService,
+		notificationClient: _notificationClient,
 	}
 }
 
@@ -59,6 +62,14 @@ func (u *UserServiceImpl) CreateUser(payload *dto.CreateUserRequestDTO) (*models
 	err = u.roleService.AssignRoleToUser(user.Id, roleId)
 	if err != nil {
 		fmt.Printf("Warning: Failed to assign default role to user %d: %v\n", user.Id, err)
+	}
+
+	if u.notificationClient != nil {
+		go func(email, username string) {
+			if err := u.notificationClient.SendWelcomeEmail(email, username); err != nil {
+				fmt.Printf("Warning: Failed to send welcome email to %s: %v\n", email, err)
+			}
+		}(user.Email, user.Username)
 	}
 
 	return user, nil

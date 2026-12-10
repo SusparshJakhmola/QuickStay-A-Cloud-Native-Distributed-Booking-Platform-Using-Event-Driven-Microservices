@@ -1,0 +1,286 @@
+{
+  "info": {
+    "name": "QuickStay India 1 - Mumbai (Taj Mahal Palace) & Suryansh Email Test",
+    "description": "India-wise QuickStay Postman collection targeting Mumbai (The Taj Mahal Palace, hotelId=4, DELUXE roomCategoryId=6) and using Suryanshchandrakar290@gmail.com to test real email delivery (OTP & booking notifications).\n\nNote: Signup keeps Suryanshchandrakar290@gmail.com fixed (does not randomize email) so you can verify emails arriving in that inbox.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3004", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" },
+    { "key": "userEmail", "value": "Suryanshchandrakar290@gmail.com", "type": "string" },
+    { "key": "username", "value": "suryansh_chandrakar", "type": "string" },
+    { "key": "userPassword", "value": "QuickStay@123", "type": "string" },
+    { "key": "otpCode", "value": "123456", "type": "string" },
+    { "key": "hotelId", "value": "4", "type": "string" },
+    { "key": "roomCategoryId", "value": "6", "type": "string" },
+    { "key": "checkInDate", "value": "2026-12-15", "type": "string" },
+    { "key": "checkOutDate", "value": "2026-12-16", "type": "string" },
+    { "key": "bookingId", "value": "", "type": "string" },
+    { "key": "idempotencyKey", "value": "", "type": "string" },
+    { "key": "reviewId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Checks",
+      "item": [
+        {
+          "name": "AuthInGo Health",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('AuthInGo is healthy (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/ping", "host": ["{{baseUrl}}"], "path": ["ping"] } }
+        },
+        {
+          "name": "HotelService Health via Gateway",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('HotelService is healthy (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/hotelservice/rooms/health-check", "host": ["{{baseUrl}}"], "path": ["hotelservice", "rooms", "health-check"] } }
+        },
+        {
+          "name": "ReviewService Health (Direct)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('ReviewService is healthy (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "header": [], "url": { "raw": "http://localhost:3003/ping", "protocol": "http", "host": ["localhost"], "port": "3003", "path": ["ping"] } }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & Email Delivery Test (Suryansh)",
+      "item": [
+        {
+          "name": "Signup (Suryanshchandrakar290@gmail.com)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('User created or already exists', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201, 409, 500]); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) { pm.collectionVariables.set('userId', String(res.data.Id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/signup", "host": ["{{baseUrl}}"], "path": ["signup"] }
+          }
+        },
+        {
+          "name": "Login (Get JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeded (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data) { pm.collectionVariables.set('token', res.data); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] }
+          }
+        },
+        {
+          "name": "Get User Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Profile fetched (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) { pm.collectionVariables.set('userId', String(res.data.Id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }],
+            "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+          }
+        },
+        {
+          "name": "Send OTP to Suryanshchandrakar290@gmail.com",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('OTP sent (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"purpose\": \"email_verification\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/otp/send", "host": ["{{baseUrl}}"], "path": ["api", "otp", "send"] }
+          }
+        },
+        {
+          "name": "Verify OTP (enter otpCode from Suryansh's inbox)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"code\": \"{{otpCode}}\",\n  \"purpose\": \"email_verification\"\n}" },
+            "url": { "raw": "{{baseUrl}}/api/otp/verify", "host": ["{{baseUrl}}"], "path": ["api", "otp", "verify"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Mumbai Hotel & Rooms (The Taj Mahal Palace)",
+      "item": [
+        {
+          "name": "Get The Taj Mahal Palace (hotelId=4)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Hotel fetched (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/hotelservice/hotels/{{hotelId}}", "host": ["{{baseUrl}}"], "path": ["hotelservice", "hotels", "{{hotelId}}"] } }
+        },
+        {
+          "name": "Get Available Deluxe Rooms (Mumbai)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Available rooms fetched (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/rooms/available?roomCategoryId={{roomCategoryId}}&checkInDate={{checkInDate}}&checkOutDate={{checkOutDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "rooms", "available"],
+              "query": [
+                { "key": "roomCategoryId", "value": "{{roomCategoryId}}" },
+                { "key": "checkInDate", "value": "{{checkInDate}}" },
+                { "key": "checkOutDate", "value": "{{checkOutDate}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Booking Flow (Mumbai)",
+      "item": [
+        {
+          "name": "Create Booking (The Taj Mahal Palace)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.collectionVariables.get('baseUrl');",
+                  "const roomCategoryId = pm.collectionVariables.get('roomCategoryId') || '6';",
+                  "pm.sendRequest({",
+                  "    url: `${baseUrl}/hotelservice/rooms/available?roomCategoryId=${roomCategoryId}&checkInDate=2026-12-01&checkOutDate=2027-03-01`,",
+                  "    method: 'GET'",
+                  "}, function (err, res) {",
+                  "    if (!err && res && res.code === 200) {",
+                  "        const json = res.json();",
+                  "        if (json && json.data && json.data.length > 0) {",
+                  "            const room = json.data[0];",
+                  "            const checkIn = room.dateOfAvailability.slice(0, 10);",
+                  "            const next = new Date(new Date(checkIn).getTime() + 86400000).toISOString().slice(0, 10);",
+                  "            pm.collectionVariables.set('hotelId', String(room.hotelId));",
+                  "            pm.collectionVariables.set('checkInDate', checkIn);",
+                  "            pm.collectionVariables.set('checkOutDate', next);",
+                  "        }",
+                  "    }",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Booking created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.bookingId) { pm.collectionVariables.set('bookingId', String(res.bookingId)); }",
+                  "if (res && res.idempotencyKey) { pm.collectionVariables.set('idempotencyKey', res.idempotencyKey); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"hotelId\": {{hotelId}},\n  \"roomCategoryId\": {{roomCategoryId}},\n  \"totalGuests\": 2,\n  \"checkInDate\": \"{{checkInDate}}\",\n  \"checkOutDate\": \"{{checkOutDate}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/bookingservice/bookings", "host": ["{{baseUrl}}"], "path": ["bookingservice", "bookings"] }
+          }
+        },
+        {
+          "name": "Confirm Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Booking confirmed (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.status).to.eql('CONFIRMED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }],
+            "url": { "raw": "{{baseUrl}}/bookingservice/bookings/confirm/{{idempotencyKey}}", "host": ["{{baseUrl}}"], "path": ["bookingservice", "bookings", "confirm", "{{idempotencyKey}}"] }
+          }
+        },
+        {
+          "name": "Get Booking by ID",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Booking retrieved (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }],
+            "url": { "raw": "{{baseUrl}}/bookingservice/bookings/{{bookingId}}", "host": ["{{baseUrl}}"], "path": ["bookingservice", "bookings", "{{bookingId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Review Flow (Mumbai)",
+      "item": [
+        {
+          "name": "Create Review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Review created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) { pm.collectionVariables.set('reviewId', String(res.data.Id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"user_id\": {{userId}},\n  \"hotel_id\": {{hotelId}},\n  \"booking_id\": {{bookingId}},\n  \"rating\": 5,\n  \"comment\": \"Iconic sea-facing stay near Gateway of India in Mumbai. Impeccable hospitality and breakfast!\"\n}" },
+            "url": { "raw": "{{baseUrl}}/reviewservice/reviews", "host": ["{{baseUrl}}"], "path": ["reviewservice", "reviews"] }
+          }
+        },
+        {
+          "name": "Get Review by ID",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Review fetched by ID (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/reviewservice/reviews/{{reviewId}}", "host": ["{{baseUrl}}"], "path": ["reviewservice", "reviews", "{{reviewId}}"] } }
+        }
+      ]
+    }
+  ]
+}

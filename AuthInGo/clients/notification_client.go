@@ -1,4 +1,4 @@
-﻿package clients
+package clients
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 // NotificationClient handles communication with the notification service
 type NotificationClient interface {
 	SendOTPEmail(email, otpCode, purpose string) error
+	SendWelcomeEmail(email, username string) error
 }
 
 type NotificationClientImpl struct {
@@ -33,14 +34,10 @@ func NewNotificationClient(baseURL string) NotificationClient {
 }
 
 func (n *NotificationClientImpl) SendOTPEmail(email, otpCode, purpose string) error {
-	// Prepare notification payload
-	subject := getEmailSubject(purpose)
-	templateId := getTemplateId(purpose)
-	
 	notificationPayload := NotificationDto{
 		To:         email,
-		Subject:    subject,
-		TemplateId: templateId,
+		Subject:    getEmailSubject(purpose),
+		TemplateId: getTemplateId(purpose),
 		Params: map[string]interface{}{
 			"email":   email,
 			"otp":     otpCode,
@@ -48,13 +45,29 @@ func (n *NotificationClientImpl) SendOTPEmail(email, otpCode, purpose string) er
 		},
 	}
 
-	// Convert to JSON
+	return n.sendNotification(notificationPayload)
+}
+
+func (n *NotificationClientImpl) SendWelcomeEmail(email, username string) error {
+	notificationPayload := NotificationDto{
+		To:         email,
+		Subject:    "Welcome to Booking App",
+		TemplateId: "Welcome",
+		Params: map[string]interface{}{
+			"name":    username,
+			"appName": "Booking App",
+		},
+	}
+
+	return n.sendNotification(notificationPayload)
+}
+
+func (n *NotificationClientImpl) sendNotification(notificationPayload NotificationDto) error {
 	jsonPayload, err := json.Marshal(notificationPayload)
 	if err != nil {
 		return fmt.Errorf("failed to marshal notification payload: %v", err)
 	}
 
-	// Make HTTP request to notification service
 	req, err := http.NewRequest(
 		http.MethodPost,
 		fmt.Sprintf("%s/api/v1/notifications/send", n.baseURL),

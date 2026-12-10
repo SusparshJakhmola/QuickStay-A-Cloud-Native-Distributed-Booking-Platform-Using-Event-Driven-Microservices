@@ -7,7 +7,6 @@ import { appErrorHandler, genericErrorHandler } from './middlewares/error.middle
 import { attachCorrelationIdMiddleware } from './middlewares/correlation.middleware';
 import logger from './config/logger.config';
 import { setupMailerWorker } from './processors/email.processor';
-import { addEmailToQueue } from './producers/email.producer';
 import { createBullBoard } from '@bull-board/api';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
 import { ExpressAdapter } from '@bull-board/express';
@@ -40,14 +39,4 @@ app.listen(serverConfig.PORT, async () => {
     logger.info(`Server is running on http://localhost:${serverConfig.PORT}`);
     setupMailerWorker();
     logger.info('Mailer worker setup completed');
-
-    addEmailToQueue({
-        to: serverConfig.MAIL_USER || 'aidenralph9@gmail.com',
-        subject: 'Test Email',
-        templateId: 'Welcome',
-        params: {
-            name: "Test User",
-            appName: "Booking App"
-        }
-    })
 })

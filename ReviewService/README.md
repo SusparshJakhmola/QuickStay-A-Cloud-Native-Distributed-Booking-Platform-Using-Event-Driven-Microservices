@@ -1,6 +1,6 @@
 # Review Service
 
-A microservice for managing hotel reviews in the Airbnb-like platform. This service handles the creation, retrieval, and management of user reviews for hotels and bookings.
+A microservice for managing hotel reviews in the QuickStay platform. This service handles the creation, retrieval, and management of user reviews for hotels and bookings.
 
 ## 🏗️ Architecture
 

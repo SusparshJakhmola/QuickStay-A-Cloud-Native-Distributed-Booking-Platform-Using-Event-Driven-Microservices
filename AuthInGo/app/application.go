@@ -58,7 +58,7 @@ func (app *Application) Run() error {
 	urr := repo.NewUserRoleRepository(db)
 	or := repo.NewOTPRepository(db)
 	rs := services.NewRoleService(rr, rpr, urr)
-	us := services.NewUserService(ur, rs)
+	us := services.NewUserService(ur, rs, notificationClient)
 	os := services.NewOTPService(or, notificationClient)
 	uc := controllers.NewUserController(us)
 	rc := controllers.NewRoleController(rs)

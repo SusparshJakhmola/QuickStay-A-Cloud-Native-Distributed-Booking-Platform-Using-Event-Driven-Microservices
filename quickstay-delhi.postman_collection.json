@@ -1,0 +1,239 @@
+{
+  "info": {
+    "name": "QuickStay India 2 - New Delhi (The Oberoi New Delhi)",
+    "description": "India-wise QuickStay Postman collection for North India: The Oberoi New Delhi (hotelId=5, DELUXE roomCategoryId=9).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3004", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" },
+    { "key": "userEmail", "value": "aarav.sharma@quickstay.in", "type": "string" },
+    { "key": "username", "value": "aarav_sharma", "type": "string" },
+    { "key": "userPassword", "value": "QuickStay@123", "type": "string" },
+    { "key": "otpCode", "value": "123456", "type": "string" },
+    { "key": "hotelId", "value": "5", "type": "string" },
+    { "key": "roomCategoryId", "value": "9", "type": "string" },
+    { "key": "checkInDate", "value": "2026-12-18", "type": "string" },
+    { "key": "checkOutDate", "value": "2026-12-19", "type": "string" },
+    { "key": "bookingId", "value": "", "type": "string" },
+    { "key": "idempotencyKey", "value": "", "type": "string" },
+    { "key": "reviewId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth Flow (Aarav Sharma - Delhi)",
+      "item": [
+        {
+          "name": "Signup (Create User)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now().toString().slice(-6);",
+                  "pm.collectionVariables.set('username', `aarav_delhi_${ts}`);",
+                  "pm.collectionVariables.set('userEmail', `aarav.delhi.${ts}@quickstay.in`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('User created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) { pm.collectionVariables.set('userId', String(res.data.Id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/signup", "host": ["{{baseUrl}}"], "path": ["signup"] }
+          }
+        },
+        {
+          "name": "Login (Get JWT Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeded (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data) { pm.collectionVariables.set('token', res.data); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/login", "host": ["{{baseUrl}}"], "path": ["login"] }
+          }
+        },
+        {
+          "name": "Get User Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Profile fetched (200)', function () { pm.response.to.have.status(200); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) { pm.collectionVariables.set('userId', String(res.data.Id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }],
+            "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. New Delhi Hotel & Rooms (The Oberoi New Delhi)",
+      "item": [
+        {
+          "name": "Get The Oberoi New Delhi (hotelId=5)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Hotel fetched (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/hotelservice/hotels/{{hotelId}}", "host": ["{{baseUrl}}"], "path": ["hotelservice", "hotels", "{{hotelId}}"] } }
+        },
+        {
+          "name": "Get Available Deluxe Rooms (New Delhi)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Available rooms fetched (200)', function () { pm.response.to.have.status(200); });"] } }],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/hotelservice/rooms/available?roomCategoryId={{roomCategoryId}}&checkInDate={{checkInDate}}&checkOutDate={{checkOutDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["hotelservice", "rooms", "available"],
+              "query": [
+                { "key": "roomCategoryId", "value": "{{roomCategoryId}}" },
+                { "key": "checkInDate", "value": "{{checkInDate}}" },
+                { "key": "checkOutDate", "value": "{{checkOutDate}}" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Booking & Review Flow (New Delhi)",
+      "item": [
+        {
+          "name": "Create Booking (The Oberoi New Delhi)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.collectionVariables.get('baseUrl');",
+                  "const roomCategoryId = pm.collectionVariables.get('roomCategoryId') || '9';",
+                  "pm.sendRequest({",
+                  "    url: `${baseUrl}/hotelservice/rooms/available?roomCategoryId=${roomCategoryId}&checkInDate=2026-12-01&checkOutDate=2027-03-01`,",
+                  "    method: 'GET'",
+                  "}, function (err, res) {",
+                  "    if (!err && res && res.code === 200) {",
+                  "        const json = res.json();",
+                  "        if (json && json.data && json.data.length > 0) {",
+                  "            const room = json.data[0];",
+                  "            const checkIn = room.dateOfAvailability.slice(0, 10);",
+                  "            const next = new Date(new Date(checkIn).getTime() + 86400000).toISOString().slice(0, 10);",
+                  "            pm.collectionVariables.set('hotelId', String(room.hotelId));",
+                  "            pm.collectionVariables.set('checkInDate', checkIn);",
+                  "            pm.collectionVariables.set('checkOutDate', next);",
+                  "        }",
+                  "    }",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Booking created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.bookingId) { pm.collectionVariables.set('bookingId', String(res.bookingId)); }",
+                  "if (res && res.idempotencyKey) { pm.collectionVariables.set('idempotencyKey', res.idempotencyKey); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"hotelId\": {{hotelId}},\n  \"roomCategoryId\": {{roomCategoryId}},\n  \"totalGuests\": 2,\n  \"checkInDate\": \"{{checkInDate}}\",\n  \"checkOutDate\": \"{{checkOutDate}}\"\n}" },
+            "url": { "raw": "{{baseUrl}}/bookingservice/bookings", "host": ["{{baseUrl}}"], "path": ["bookingservice", "bookings"] }
+          }
+        },
+        {
+          "name": "Confirm Booking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Booking confirmed (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.status).to.eql('CONFIRMED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }],
+            "url": { "raw": "{{baseUrl}}/bookingservice/bookings/confirm/{{idempotencyKey}}", "host": ["{{baseUrl}}"], "path": ["bookingservice", "bookings", "confirm", "{{idempotencyKey}}"] }
+          }
+        },
+        {
+          "name": "Create Review (New Delhi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Review created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.Id) { pm.collectionVariables.set('reviewId', String(res.data.Id)); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}", "type": "text" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"user_id\": {{userId}},\n  \"hotel_id\": {{hotelId}},\n  \"booking_id\": {{bookingId}},\n  \"rating\": 5,\n  \"comment\": \"Peaceful luxury in the heart of Lutyens' Delhi with great views of the golf course.\"\n}" },
+            "url": { "raw": "{{baseUrl}}/reviewservice/reviews", "host": ["{{baseUrl}}"], "path": ["reviewservice", "reviews"] }
+          }
+        }
+      ]
+    }
+  ]
+}

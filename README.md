@@ -1,6 +1,6 @@
-# Airbnb Clone - Microservices Architecture
+# QuickStay - Microservices Architecture
 
-A comprehensive Airbnb Dev built using microservices architecture with modern technologies. This project demonstrates scalable, distributed system design with separate services for authentication, booking management, hotel management, and notifications.
+A comprehensive QuickStay platform built using microservices architecture with modern technologies. This project demonstrates scalable, distributed system design with separate services for authentication, booking management, hotel management, and notifications.
 
 ## Architecture Diagram
 ![HLD Design](./image.png)
@@ -37,6 +37,7 @@ This project follows a microservices architecture pattern with the following ser
 - ✅ Consistent JSON Error/Success Responses
 - ✅ Improved Error Handling
 - ✅ **OTP Email Verification System**
+- ✅ **Welcome Email on Signup (via NotificationService)**
 - ✅ **Role-Based Access Control (RBAC)**
 - ✅ **Automatic Role Assignment**
 
@@ -56,9 +57,10 @@ POST /login      - User login (validated)
 GET  /profile    - Get user profile (JWT protected)
 GET  /ping       - Health check
 
-# Proxy routes (internal)
-/hotelservice/*      - Proxies to HotelService
-/bookingservice/*    - Proxies to BookingService
+# Proxy routes (API Gateway)
+/hotelservice/*      - Proxies to HotelService (admin required for writes)
+/bookingservice/*    - Proxies to BookingService (JWT required; forwards X-User-Id)
+/reviewservice/*     - Proxies to ReviewService (JWT required for writes)
 ```
 
 #### Project Structure:
@@ -329,6 +331,7 @@ HotelService/
 - ✅ Email Template Rendering
 - ✅ Gmail SMTP Integration
 - ✅ Queue Worker Setup
+- ✅ Bull Board Queue Monitoring UI (`/admin/queues`)
 - ✅ Email Job Processing
 - ✅ Error Handling & Logging
 - ✅ Correlation ID Tracking
@@ -349,13 +352,16 @@ HotelService/
 
 #### API Endpoints:
 ```
-GET /api/v1/ping/       - Health check
-GET /api/v1/ping/health - Health status
+POST /api/v1/notifications/send - Enqueue an email notification
+GET  /api/v1/ping/              - Health check
+GET  /api/v1/ping/health        - Health status
+GET  /admin/queues              - Bull Board UI for queue monitoring
 ```
 
 #### Email Templates:
 - **Welcome Template**: User welcome emails with personalization
 - **Booking Confirmation**: Booking confirmation emails
+- **OTP Templates**: `email_verification_otp`, `password_reset_otp`, `generic_otp`
 - **Extensible**: Easy to add new templates
 
 #### Key Features:
@@ -501,6 +507,10 @@ DB_USER=your_db_user
 DB_PASSWORD=your_db_password
 DB_NAME=auth_db
 JWT_SECRET=your_jwt_secret
+NOTIFICATION_SERVICE_URL=http://localhost:3003
+HOTEL_SERVICE_URL=http://localhost:3002
+BOOKING_SERVICE_URL=http://localhost:3001
+REVIEW_SERVICE_URL=http://localhost:3004
 ```
 
 #### BookingService (.env)
@@ -529,6 +539,16 @@ REDIS_HOST=localhost
 REDIS_PORT=6379
 MAIL_USER=your_gmail@gmail.com
 MAIL_PASSWORD=your_app_password
+```
+
+#### ReviewService (.env)
+```env
+PORT=:3004
+DB_USER=root
+DB_PASSWORD=root
+DB_NET=tcp
+DB_ADDR=127.0.0.1:3306
+DBName=quickstay_dev
 ```
 
 ### Installation & Running
@@ -561,6 +581,18 @@ cd NotificationService
 npm install
 npm run dev
 ```
+
+#### ReviewService
+```bash
+cd ReviewService
+go mod download
+go run main.go
+```
+
+### Postman Collections
+Ready-to-import Postman collections are included in the repository root:
+- `quickstay-microservices.postman_collection.json` — Full microservices flow (auth, hotels, bookings, reviews, notifications)
+- City/scenario collections: `quickstay-bengaluru.postman_collection.json`, `quickstay-delhi.postman_collection.json`, `quickstay-shimla.postman_collection.json`, `quickstay-udaipur.postman_collection.json`, `quickstay-mumbai-suryansh.postman_collection.json`, `quickstay-susparsh.postman_collection.json`
 
 ---
 
@@ -618,7 +650,7 @@ The services communicate through:
 
 #### Authentication Endpoints
 
-##### POST /users/register
+##### POST /signup
 Register a new user account.
 
 **Request Body:**
@@ -645,7 +677,7 @@ Register a new user account.
 }
 ```
 
-##### POST /users/login
+##### POST /login
 Authenticate user and get JWT token.
 
 **Request Body:**
@@ -973,6 +1005,14 @@ Health check endpoint.
 
 **Base URL:** `http://localhost:3003`
 
+#### Notification Endpoints
+
+##### POST /api/v1/notifications/send
+Enqueue an email notification job into BullMQ.
+
+##### GET /admin/queues
+Bull Board dashboard for inspecting and managing the `mailer` queue.
+
 #### Health Check Endpoints
 
 ##### GET /api/v1/ping/
@@ -1009,11 +1049,11 @@ The NotificationService processes email jobs asynchronously through Redis queues
 ```json
 {
   "to": "user@example.com",
-  "subject": "Welcome to Airbnb Clone",
+  "subject": "Welcome to QuickStay",
   "templateId": "Welcome",
   "params": {
     "name": "John Doe",
-    "appName": "Airbnb Clone"
+    "appName": "QuickStay"
   }
 }
 ```
